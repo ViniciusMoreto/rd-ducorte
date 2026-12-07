@@ -1,0 +1,193 @@
+// RD DuCorte — Schema Prisma (Prisma 6, PostgreSQL)
+// Convenções:
+// - Preços em CENTAVOS (Int) para evitar erro de ponto flutuante: R$ 35,00 = 3500.
+// - Horários de funcionamento/pausas em "HH:MM" (String) — hora local de São Paulo.
+// - Todas as datas (DateTime) são armazenadas em UTC; a conversão para
+//   America/Sao_Paulo acontece na camada de disponibilidade (utils/dates.ts).
+// - Tokens de reset/verificação NUNCA são salvos em claro: só o hash sha256.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Papel {
+  CLIENTE
+  ADMIN
+}
+
+enum StatusAgendamento {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  nome      String
+  email     String   @unique
+  telefone  String?
+  senhaHash String
+  papel     Papel    @default(CLIENTE)
+  ativo     Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  agendamentos      Appointment[]
+  passwordResets    PasswordReset[]
+  emailVerifications EmailVerification[]
+}
+
+model Professional {
+  id             String   @id @default(cuid())
+  nome           String
+  especialidades String?
+  descricao      String?
+  fotoUrl        String?
+  ativo          Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  agendamentos Appointment[]
+  workingHours WorkingHour[]
+  breaks       Break[]
+  blocks       ScheduleBlock[]
+}
+
+model Service {
+  id            String   @id @default(cuid())
+  nome          String   @unique
+  descricao     String?
+  // Preço em centavos (ex.: R$ 35,00 = 3500).
+  precoCentavos Int
+  duracaoMin    Int
+  ativo         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  agendamentos Appointment[]
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  userId    String
+  professionalId String
+  serviceId String
+  // Início em UTC. Fim = dataHora + duracaoMin.
+  dataHora  DateTime
+  duracaoMin Int
+  // Snapshot do serviço no momento da reserva (o preço/nome pode mudar depois).
+  precoCentavos         Int
+  nomeServicoSnapshot   String
+  status    StatusAgendamento @default(PENDING)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  professional Professional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([professionalId, dataHora])
+  @@index([userId, dataHora])
+}
+
+// Jornada de trabalho. professionalId NULL = padrão da barbearia.
+// diaSemana: 0 = domingo ... 6 = sábado.
+model WorkingHour {
+  id             String   @id @default(cuid())
+  professionalId String?
+  diaSemana      Int
+  abertura       String // "HH:MM"
+  fechamento     String // "HH:MM"
+  ativo          Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  professional Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@index([professionalId, diaSemana])
+}
+
+// Pausa fixa recorrente (ex.: almoço 12:30–13:30).
+// professionalId NULL = vale para todos os profissionais.
+// diaSemana NULL = vale todos os dias; data NULL = recorrente.
+// Se `data` estiver preenchida, a pausa vale só naquele dia (AAAA-MM-DD em UTC, meia-noite).
+model Break {
+  id             String    @id @default(cuid())
+  professionalId String?
+  diaSemana      Int?
+  data           DateTime?
+  inicio         String // "HH:MM"
+  fim            String // "HH:MM"
+  descricao      String?
+  ativo          Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  professional Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@index([professionalId, diaSemana])
+}
+
+// Bloqueio pontual (folga, feriado, manutenção...). professionalId NULL = barbearia toda.
+model ScheduleBlock {
+  id             String   @id @default(cuid())
+  professionalId String?
+  inicio         DateTime // UTC
+  fim            DateTime // UTC
+  motivo         String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  professional Professional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@index([professionalId, inicio, fim])
+}
+
+// Token de recuperação de senha: só o hash sha256 é persistido.
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Token de verificação de troca de e-mail: só o hash sha256 é persistido.
+// O e-mail antigo continua valendo até a confirmação.
+model EmailVerification {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  novoEmail String
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Configurações da barbearia — registro único (id fixo "unico").
+model Settings {
+  id            String   @id @default("unico")
+  nomeBarbearia String?
+  endereco      String?
+  whatsapp      String?
+  instagram     String?
+  googleMapsUrl String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

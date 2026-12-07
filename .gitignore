@@ -1,0 +1,11 @@
+# RD DuCorte — dependências e gerados (não versionar)
+node_modules/
+dist/
+.env
+.env.local
+uploads/*
+!uploads/.gitkeep
+tsconfig.tsbuildinfo
+*.tsbuildinfo
+*.log
+.DS_Store

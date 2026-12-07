@@ -1,0 +1,2 @@
+# Prisma migration lock file — provider pinned to postgresql.
+provider = "postgresql"

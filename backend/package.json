@@ -1,0 +1,47 @@
+{
+  "dependencies": {
+    "@prisma/client": "^6.0.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.0.0",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.0",
+    "nodemailer": "^7.0.0",
+    "zod": "^3.25.0"
+  },
+  "description": "Backend da barbearia RD DuCorte (Piracicaba/SP) — API REST com Express, Prisma 6 e PostgreSQL.",
+  "devDependencies": {
+    "@types/bcryptjs": "^3.0.0",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.1",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "prisma": "^6.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist/server.js",
+  "name": "rd-ducorte-backend",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "db:seed": "tsx prisma/seed.ts",
+    "dev": "tsx watch src/server.ts",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy",
+    "start": "node dist/server.js",
+    "test": "tsx --test src/modules/schedules/availability.test.ts src/modules/appointments/cancelamento.test.ts src/test/contrato.test.ts",
+    "test:integracao": "tsx --test src/test/integracao.test.ts",
+    "test:todos": "tsx --test \"src/**/*.test.ts\""
+  },
+  "version": "1.0.0",
+  "type": "module"
+}
